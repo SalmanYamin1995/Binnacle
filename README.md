@@ -8,7 +8,7 @@ others see themselves and the terrain sampled while they were near.
 
 ![Leaderboards over the map](docs/screenshots/leaderboards.png)
 
-*Made-up players and terrain. Items have drawn icons unless you [add the game's own](#real-item-icons-optional).*
+*Made-up players and terrain.*
 
 ## What players get
 - **Their own page:** inventory, ender chest, stats and the terrain they have explored.
@@ -49,13 +49,15 @@ Or with Docker, after [building from source](#build-from-source):
 **On the internet, put it behind HTTPS** (a reverse proxy or your host's TLS). Over plain HTTP,
 the secret and passwords can be read in transit.
 
-## Real item icons (optional)
-Build them from your own Minecraft client. The textures belong to Mojang, so they are not included here.
+## Item icons
+Icons for Minecraft 26.3 items are built in. A few items the game renders as 3D models, such as chests and
+shields, get a drawn icon instead.
 
-    java -cp binnacle-dashboard.jar dev.binnacle.dashboard.IconExtractor <path to client 26.3.jar> data/icons
+To use other textures, or to add the game's font to inventory text, extract them from your own client:
 
-The dashboard reads `BINNACLE_ICONS` (default: an `icons` folder next to the data file). Items without an
-icon get a drawn one.
+    java -cp binnacle-dashboard.jar dev.binnacle.dashboard.IconExtractor <path to client jar> data/icons
+
+Files in `BINNACLE_ICONS` (default: an `icons` folder next to the data file) replace the built-in ones.
 
 ## Install the plugin
 1. Copy `Binnacle.jar` into the server's `plugins/` folder and start the server once.
@@ -86,4 +88,5 @@ Needs Java 25.
 - `plugin/build/libs/Binnacle.jar`
 
 ## License
-[MIT](LICENSE)
+[MIT](LICENSE), except the item textures in `dashboard/src/main/resources/icons/`. Those belong to Mojang
+and are not covered by it. Binnacle is not affiliated with Mojang or Microsoft.

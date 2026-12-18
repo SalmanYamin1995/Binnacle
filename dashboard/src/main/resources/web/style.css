@@ -60,7 +60,7 @@ button.slot.full { background: rgba(255, 255, 255, .08); border-color: rgba(255,
 button.slot.full:hover { border-color: var(--text); }
 button.slot.enchanted { border-color: #a78bfa; }
 .slot img, .slot svg { position: absolute; inset: 9%; width: 82%; height: 82%; image-rendering: pixelated; }
-.slot .mc { position: absolute; right: 1px; bottom: 0; }
+.slot .mc { position: absolute; right: 1px; bottom: 0; line-height: 1.1; font-weight: 600; text-shadow: 1px 1px 0 #000, 0 0 3px #000; }
 .wear { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 2px; background: #000a; }
 .wear i { display: block; height: 100%; }
 #readout { position: sticky; bottom: 0; margin: 1rem -1.25rem 0; padding: .75rem 1.25rem; min-height: 4rem; background: #0f0f11; border-top: 1px solid var(--line); }

@@ -58,7 +58,7 @@ public final class DashboardServer {
     private final MapStore maps;
     private final Preferences preferences;
 
-    /** icons is a folder of item PNGs made by IconExtractor, or null. */
+    /** icons is a folder of item PNGs that replace the bundled ones, or null. */
     public DashboardServer(InetSocketAddress address, String secret, PlayerStore store, Auth auth,
             Accounts accounts, MapStore maps, boolean secureCookie, Path icons,
             boolean trustProxy, Preferences preferences) throws IOException {
@@ -381,13 +381,22 @@ public final class DashboardServer {
             x.sendResponseHeaders(401, -1);
             return;
         }
-        Path file = icons == null ? null : icons.resolve(path.substring("/icons/".length()));
-        if (file == null || !Files.isRegularFile(file)) {
+        String name = path.substring("/icons/".length());
+        Path file = icons == null ? null : icons.resolve(name);
+        byte[] png = null;
+        if (file != null && Files.isRegularFile(file)) {
+            png = Files.readAllBytes(file);
+        } else {
+            try (InputStream bundled = DashboardServer.class.getResourceAsStream("/icons/" + name)) {
+                if (bundled != null) png = bundled.readAllBytes();
+            }
+        }
+        if (png == null) {
             x.sendResponseHeaders(404, -1);
             return;
         }
         x.getResponseHeaders().set("Cache-Control", "private, max-age=3600");
-        send(x, 200, "image/png", Files.readAllBytes(file));
+        send(x, 200, "image/png", png);
     }
 
     private static String session(HttpExchange x) {

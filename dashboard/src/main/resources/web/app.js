@@ -96,7 +96,7 @@ function sheetIn(color) {
 function mc(text, color = '#ffffff', scale = 2) {
   text = String(text);
   if (!font || !/^[ -~]*$/.test(text)) {
-    const span = el('span', text);
+    const span = el('span', text, 'mc');
     span.style.color = color;
     return span;
   }

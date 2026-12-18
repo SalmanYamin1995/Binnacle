@@ -20,7 +20,7 @@ import javax.imageio.ImageIO;
 
 /**
  * Turns the textures in your own Minecraft client jar into one PNG per item.
- * The images stay on your machine: nothing from the game ships with Binnacle.
+ * Used to refresh the bundled icons, or to make your own set for BINNACLE_ICONS.
  */
 public final class IconExtractor {
     private static final int SIZE = 64;

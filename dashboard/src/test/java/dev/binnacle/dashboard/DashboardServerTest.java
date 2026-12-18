@@ -151,6 +151,17 @@ class DashboardServerTest extends ServerFixture {
         assertEquals(404, send(signedIn, "/icons/..%2Fp.json").statusCode());
     }
 
+    @Test void bundledIconsAreServedUnlessTheFolderHasItsOwn() throws Exception {
+        var signedIn = HttpRequest.newBuilder().header("Cookie", register("bundled"));
+        var bundled = send(signedIn, "/icons/apple.png");
+        assertEquals(200, bundled.statusCode());
+        assertEquals("image/png", bundled.headers().firstValue("Content-Type").orElse(""));
+        assertEquals(404, send(signedIn, "/icons/no_such_item.png").statusCode());
+        Files.createDirectories(dir.resolve("icons"));
+        Files.writeString(dir.resolve("icons/apple.png"), "own");
+        assertEquals("own", send(signedIn, "/icons/apple.png").body());
+    }
+
     @Test void waitingViewerIsAnsweredByTheNextUpdate() throws Exception {
         twoPlayers();
         String cookie = register("waiter");
