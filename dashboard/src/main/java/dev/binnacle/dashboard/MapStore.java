@@ -57,13 +57,14 @@ public final class MapStore {
         }
     }
 
-    /** A region as PNG, limited to what viewer has been near (null means everything), or null if empty. */
-    public synchronized byte[] render(String worldName, int rx, int rz, String viewer) {
+    /** A region as PNG, limited to what any of viewers has been near (null means everything), or null if empty. */
+    public synchronized byte[] render(String worldName, int rx, int rz, Set<String> viewers) {
         String world = safe(worldName);
         BufferedImage image = region(world + "/" + rx + "." + rz);
         if (image == null) return null;
-        if (viewer != null) {
-            Set<String> chunks = seen.getOrDefault(viewer + "/" + world, Set.of());
+        if (viewers != null) {
+            Set<String> chunks = new HashSet<>();
+            for (String viewer : viewers) chunks.addAll(seen.getOrDefault(viewer + "/" + world, Set.of()));
             BufferedImage part = new BufferedImage(REGION, REGION, BufferedImage.TYPE_INT_ARGB);
             boolean any = false;
             int[] pixels = new int[256];

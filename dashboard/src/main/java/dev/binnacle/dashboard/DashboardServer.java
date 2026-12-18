@@ -17,8 +17,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPOutputStream;
@@ -31,6 +33,8 @@ public final class DashboardServer {
     private static final Pattern TILE = Pattern.compile("/map/([A-Za-z0-9_-]{1,64})/(-?\\d{1,5})/(-?\\d{1,5})\\.png");
     private static final Map<String, String> PAGES = Map.of(
             "/", "text/html", "/claim", "text/html", "/app.js", "text/javascript", "/style.css", "text/css");
+    private static final Pattern PLAYER_PAGE = Pattern.compile("/player/[A-Za-z0-9_.-]{1,32}");
+    private static final Pattern PROFILE = Pattern.compile("/api/profile/([A-Za-z0-9_.-]{1,32})");
 
     private record Credentials(String username, String password, String token) {}
 
@@ -52,11 +56,13 @@ public final class DashboardServer {
     private final Path icons;
     private final Accounts accounts;
     private final MapStore maps;
+    private final Preferences preferences;
 
     /** icons is a folder of item PNGs made by IconExtractor, or null. */
     public DashboardServer(InetSocketAddress address, String secret, PlayerStore store, Auth auth,
             Accounts accounts, MapStore maps, boolean secureCookie, Path icons,
-            boolean trustProxy) throws IOException {
+            boolean trustProxy, Preferences preferences) throws IOException {
+        this.preferences = preferences;
         this.authorization = ("Bearer " + secret).getBytes(StandardCharsets.UTF_8);
         this.store = store;
         this.auth = auth;
@@ -86,10 +92,14 @@ public final class DashboardServer {
             String path = x.getRequestURI().getPath();
             boolean post = x.getRequestMethod().equals("POST");
             if (post && path.startsWith("/api/ingest/")) ingest(x, path);
+            else if (post && path.equals("/api/settings")) saveSettings(x);
             else if (post && path.startsWith("/api/")) account(x, path);
             else if (!x.getRequestMethod().equals("GET")) x.sendResponseHeaders(405, -1);
             else if (path.equals("/api/players")) players(x);
-            else if (PAGES.containsKey(path)) page(x, path);
+            else if (path.equals("/api/settings")) settings(x);
+            else if (path.equals("/api/leaderboards")) leaderboards(x);
+            else if (path.startsWith("/api/profile/")) profile(x, path);
+            else if (PAGES.containsKey(path) || PLAYER_PAGE.matcher(path).matches()) page(x, path);
             else if (path.matches("/icons/[a-z0-9_]+\\.png")) icon(x, path);
             else if (path.startsWith("/map/")) map(x, path);
             else x.sendResponseHeaders(404, -1);
@@ -145,23 +155,67 @@ public final class DashboardServer {
     }
 
     // Requiring a JSON content type means another website cannot post here with a visitor's cookie.
-    private void account(HttpExchange x, String path) throws IOException {
+    // Returns null once it has answered with an error.
+    private <T> T posted(HttpExchange x, Class<T> as) throws IOException {
         String type = x.getRequestHeaders().getFirst("Content-Type");
         if (type == null || !type.startsWith("application/json")) {
             x.sendResponseHeaders(415, -1);
-            return;
+            return null;
         }
-        Credentials body;
+        T body;
         try {
-            body = gson.fromJson(new String(x.getRequestBody().readNBytes(4096), StandardCharsets.UTF_8),
-                    Credentials.class);
+            body = gson.fromJson(new String(x.getRequestBody().readNBytes(4096), StandardCharsets.UTF_8), as);
         } catch (JsonParseException e) {
             body = null;
         }
-        if (body == null) {
-            x.sendResponseHeaders(400, -1);
-            return;
-        }
+        if (body == null) x.sendResponseHeaders(400, -1);
+        return body;
+    }
+
+    /** The player linked to the signed-in account, or null once it has answered with an error. */
+    private String linked(HttpExchange x) throws IOException {
+        String user = user(x, System.currentTimeMillis());
+        String uuid = user == null ? null : accounts.uuidOf(user);
+        if (uuid == null) x.sendResponseHeaders(user == null ? 401 : 403, -1);
+        return uuid;
+    }
+
+    private void settings(HttpExchange x) throws IOException {
+        String me = linked(x);
+        if (me != null) json(x, preferences.get(me));
+    }
+
+    private void saveSettings(HttpExchange x) throws IOException {
+        var choices = posted(x, Preferences.Choices.class);
+        if (choices == null) return;
+        String me = linked(x);
+        if (me == null) return;
+        preferences.set(me, choices);
+        x.sendResponseHeaders(204, -1);
+    }
+
+    private void leaderboards(HttpExchange x) throws IOException {
+        String me = linked(x);
+        if (me == null) return;
+        json(x, Map.of("boards", Leaderboards.of(store.all(System.currentTimeMillis()),
+                uuid -> !preferences.get(uuid).hideFromLeaderboards())));
+    }
+
+    private record Profile(String name, Map<String, Long> stats) {}
+
+    // Open to anyone, so it only ever holds the name and the stats.
+    private void profile(HttpExchange x, String path) throws IOException {
+        var wanted = PROFILE.matcher(path);
+        PlayerState found = !wanted.matches() ? null : store.all(System.currentTimeMillis()).stream()
+                .filter(p -> p.name().equalsIgnoreCase(wanted.group(1)) && preferences.get(p.uuid()).publicProfile())
+                .findFirst().orElse(null);
+        if (found == null) x.sendResponseHeaders(404, -1);
+        else json(x, new Profile(found.name(), found.stats() == null ? Map.of() : found.stats()));
+    }
+
+    private void account(HttpExchange x, String path) throws IOException {
+        Credentials body = posted(x, Credentials.class);
+        if (body == null) return;
         long now = System.currentTimeMillis();
         boolean credentials = path.equals("/api/login") || path.equals("/api/register")
                 || path.equals("/api/claim/reset");
@@ -280,9 +334,18 @@ public final class DashboardServer {
         var parts = TILE.matcher(path);
         String me = accounts.uuidOf(user);
         byte[] png = me == null || !parts.matches() ? null : maps.render(parts.group(1),
-                Integer.parseInt(parts.group(2)), Integer.parseInt(parts.group(3)), store.admin(me, now) ? null : me);
+                Integer.parseInt(parts.group(2)), Integer.parseInt(parts.group(3)), store.admin(me, now) ? null : explored(x, me));
         if (png == null) x.sendResponseHeaders(404, -1);
         else send(x, 200, "image/png", png);
+    }
+
+    // The shared layer adds the terrain of everyone who chose to share theirs.
+    private Set<String> explored(HttpExchange x, String me) {
+        if (!"shared=1".equals(x.getRequestURI().getQuery())
+                && !String.valueOf(x.getRequestURI().getQuery()).startsWith("shared=1&")) return Set.of(me);
+        Set<String> viewers = new HashSet<>(preferences.sharers());
+        viewers.add(me);
+        return viewers;
     }
 
     // With ?after=version the answer waits for the next update, so viewers see it as soon as it arrives.
@@ -338,10 +401,11 @@ public final class DashboardServer {
     }
 
     private void page(HttpExchange x, String path) throws IOException {
-        String name = path.equals("/") || path.equals("/claim") ? "index.html" : path.substring(1);
+        boolean app = path.equals("/") || path.equals("/claim") || path.startsWith("/player/");
+        String name = app ? "index.html" : path.substring(1);
         try (InputStream in = DashboardServer.class.getResourceAsStream("/web/" + name)) {
             if (in == null) x.sendResponseHeaders(404, -1);
-            else send(x, 200, PAGES.get(path), in.readAllBytes());
+            else send(x, 200, app ? "text/html" : PAGES.get(path), in.readAllBytes());
         }
     }
 

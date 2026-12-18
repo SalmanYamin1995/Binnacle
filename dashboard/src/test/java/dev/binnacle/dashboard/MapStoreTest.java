@@ -29,22 +29,22 @@ class MapStoreTest {
         var map = new MapStore(dir);
         map.put(chunk(0, 0, 0xffff0000, "a"));
         map.put(chunk(1, 0, 0xff00ff00, "b"));
-        assertEquals(0xffff0000, pixel(map.render("world", 0, 0, "a"), 0, 0));
-        assertEquals(0, pixel(map.render("world", 0, 0, "a"), 16, 0) >>> 24);
+        assertEquals(0xffff0000, pixel(map.render("world", 0, 0, java.util.Set.of("a")), 0, 0));
+        assertEquals(0, pixel(map.render("world", 0, 0, java.util.Set.of("a")), 16, 0) >>> 24);
         assertEquals(0xff00ff00, pixel(map.render("world", 0, 0, null), 16, 0));
     }
 
     @Test void negativeChunksLandInTheRightRegion() throws IOException {
         var map = new MapStore(dir);
         map.put(chunk(-1, -1, 0xff0000ff, "a"));
-        assertEquals(0xff0000ff, pixel(map.render("world", -1, -1, "a"), 511, 511));
+        assertEquals(0xff0000ff, pixel(map.render("world", -1, -1, java.util.Set.of("a")), 511, 511));
     }
 
     @Test void survivesRestartAndIgnoresHostileWorldNames() throws IOException {
         var map = new MapStore(dir.resolve("map"));
         map.put(chunk(0, 0, 0xffff0000, "a"));
         map.save();
-        assertEquals(0xffff0000, pixel(new MapStore(dir.resolve("map")).render("world", 0, 0, "a"), 0, 0));
+        assertEquals(0xffff0000, pixel(new MapStore(dir.resolve("map")).render("world", 0, 0, java.util.Set.of("a")), 0, 0));
         assertNull(map.render("../..", 0, 0, null));
     }
 }
