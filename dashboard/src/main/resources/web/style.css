@@ -99,3 +99,18 @@ code { color: var(--text); background: var(--raise); padding: .1rem .35rem; bord
   #detail { width: auto; padding-bottom: 0; }
 }
 .empty { color: var(--dim); font-weight: 400; font-size: .78rem; }
+
+#shared[aria-pressed="true"] { background: rgba(255, 255, 255, .14); }
+.card .note { margin: .5rem 0 0; font-size: .76rem; }
+#gate > .card { margin: auto 0; }
+dialog { width: min(420px, calc(100vw - 2rem)); max-height: min(80vh, 44rem); padding: 1.25rem; overflow-y: auto; color: var(--text); background: #111113; border: 1px solid var(--line); border-radius: 14px; }
+dialog::backdrop { background: rgba(0, 0, 0, .6); }
+dialog header { display: flex; justify-content: space-between; align-items: center; margin-bottom: .75rem; }
+dialog ol { margin: 0; padding-left: 1.4rem; }
+dialog li span { display: inline-block; min-width: 12rem; }
+dialog li b { font-weight: 550; font-variant-numeric: tabular-nums; }
+dialog li.me { color: var(--ok); }
+.choice { display: flex; gap: .7rem; align-items: flex-start; margin-bottom: .9rem; cursor: pointer; }
+.choice span { display: flex; flex-direction: column; }
+.choice small, .saved { color: var(--dim); }
+dialog a { color: var(--text); overflow-wrap: anywhere; }

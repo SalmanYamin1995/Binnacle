@@ -8,6 +8,8 @@ let drawn = '';             // what the panels currently show
 let timer = null;
 let pending = null;         // the request in flight, so a newer refresh can replace it
 let claimToken = location.pathname === '/claim' ? location.hash.slice(1) || null : null;
+const profileName = location.pathname.startsWith('/player/') ? location.pathname.slice('/player/'.length) : null;
+let shared = false;         // whether the map includes what others share
 let mode = claimToken ? 'register' : 'login';
 const view = { x: 0, z: 0, scale: 3, follow: true };
 const noIcon = new Set();
@@ -245,7 +247,7 @@ function statValue(key, value) {
     const minutes = Math.floor(value / 1200), hours = Math.floor(minutes / 60);
     return hours ? hours.toLocaleString() + 'h ' + minutes % 60 + 'm' : minutes + 'm';
   }
-  if (key.endsWith('-distance')) // centimetres
+  if (key === 'distance' || key.endsWith('-distance')) // centimetres
     return value < 100000 ? Math.round(value / 100).toLocaleString() + ' m' : (value / 100000).toFixed(1) + ' km';
   if (key.startsWith('damage-')) return (value / 20).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' hearts'; // tenths of a health point
   return value.toLocaleString();
@@ -369,7 +371,7 @@ let pointer = null;
 let drag = null;
 
 function tile(world, rx, rz) {
-  const url = '/map/' + world.replace(/[^A-Za-z0-9_-]/g, '_') + '/' + rx + '/' + rz + '.png';
+  const url = '/map/' + world.replace(/[^A-Za-z0-9_-]/g, '_') + '/' + rx + '/' + rz + '.png' + (shared ? '?shared=1&' : '?');
   const version = Math.floor(Date.now() / 4000);
   let t = tiles.get(url);
   if (!t) tiles.set(url, t = { image: null, version: 0 });
@@ -377,7 +379,8 @@ function tile(world, rx, rz) {
     t.version = version;
     const next = new Image();
     next.onload = () => { t.image = next; drawMap(); };
-    next.src = url + '?v=' + version;
+    next.onerror = () => { t.image = null; drawMap(); }; // no longer visible to this viewer
+    next.src = url + 'v=' + version;
   }
   return t.image;
 }
@@ -534,6 +537,11 @@ $('out').onclick = () => zoom(1 / 1.5);
 $('recentre').onclick = () => { view.follow = true; render(); };
 $('world').onchange = () => { view.follow = false; drawMap(); };
 window.addEventListener('resize', drawMap);
+$('shared').onclick = () => {
+  shared = !shared;
+  $('shared').setAttribute('aria-pressed', shared);
+  drawMap();
+};
 
 /* ---------- Putting it together ---------- */
 function select(p) {
@@ -592,16 +600,38 @@ function dropClaim() {
 
 async function claimInfo() {
   const response = await post('/api/claim/info', { token: claimToken });
-  if (response.ok) return { name: (await response.json()).name };
+  if (response.ok) return response.json();
   return { problem: await response.text() };
+}
+
+// Reached from a claim link, which proves the visitor controls the player.
+function resetCard(info) {
+  const form = el('form');
+  const wrap = el('label', 'New password (8 characters or more)');
+  const input = el('input');
+  Object.assign(input, { type: 'password', name: 'password', required: true, autocomplete: 'new-password' });
+  wrap.append(input);
+  const error = el('p', '', 'error');
+  error.setAttribute('role', 'alert');
+  form.append(wrap, el('button', 'Set password', 'primary'), error);
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const response = await post('/api/claim/reset', { token: claimToken, password: input.value });
+    if (!response.ok) { error.textContent = await response.text(); return; }
+    dropClaim();
+    refresh();
+  };
+  card('New password', el('p', 'For the account "' + info.account + '", linked to ' + info.name + '.'), form,
+    button('Back', () => refresh(), 'link'));
 }
 
 async function authCard() {
   let claimName = null;
+  let claim = null;
   let problem = '';
   if (claimToken) {
     const info = await claimInfo();
-    if (info.name) claimName = info.name;
+    if (info.name) { claim = info; claimName = info.name; }
     else { problem = info.problem; dropClaim(); }
   }
   const draw = () => {
@@ -640,7 +670,9 @@ async function authCard() {
     };
     card(claimName ? 'Claim ' + claimName : 'Come aboard',
       el('p', claimName ? 'Sign in or create an account to link this Minecraft player to it.' : 'Your inventory, position and map, live from the server.'),
-      tabs, form);
+      tabs, form,
+      ...(claim?.account ? [button('Forgot your password?', () => resetCard(claim), 'link')] : []),
+      el('p', 'Players on this server appear on its leaderboards. Ops can see your position, inventory and ender chest. You can change what others see under Privacy.', 'note'));
   };
   draw();
 }
@@ -660,14 +692,19 @@ async function claimCard(user) {
     refresh();
   }, 'primary');
   card('Claim ' + info.name, el('p', 'This links the Minecraft player ' + info.name + ' to the account "' + user + '".'),
-    confirm, button('Use a different account', signOut, 'link'), error);
+    confirm, button('Use a different account', signOut, 'link'),
+    ...(info.account && info.account !== user ? [button('Reset the password of "' + info.account + '" instead', () => resetCard(info), 'link')] : []),
+    error);
 }
 
 async function signOut() {
   await post('/api/logout');
+  $('dialog').close();
   data = null;
   drawn = '';
   selected = null;
+  shared = false;
+  $('shared').setAttribute('aria-pressed', false);
   tiles.clear();
   drawMap();
   refresh();
@@ -684,6 +721,7 @@ async function refresh() {
     const response = await fetch('/api/players' + (data ? '?after=' + data.version : ''), { signal: mine.signal });
     if (response.status === 401) {
       data = null;
+      $('dialog').close();
       $('status').textContent = 'Signed out';
       return await authCard(); // no polling while someone is typing
     }
@@ -704,6 +742,8 @@ async function refresh() {
       $('gate').hidden = true;
       $('app').hidden = false;
       $('username').textContent = data.user;
+      $('shared').hidden = data.admin; // ops already see everything
+      if (data.admin) shared = false;
       const online = data.players.filter(p => p.online).length;
       $('status').textContent = data.stale ? 'Game server is not reporting'
         : data.admin ? online + (online === 1 ? ' player online' : ' players online') : 'Your player';
@@ -717,4 +757,106 @@ async function refresh() {
   }
   timer = setTimeout(refresh, delay);
 }
-refresh();
+
+/* ---------- Leaderboards, privacy and public profiles ---------- */
+const BOARD_NAMES = { distance: 'Distance travelled' };
+
+function openDialog(title, ...content) {
+  $('dialog-title').textContent = title;
+  $('dialog-body').replaceChildren(...content);
+  if (!$('dialog').open) $('dialog').showModal();
+}
+$('close').onclick = () => $('dialog').close();
+
+async function showBoards() {
+  openDialog('Leaderboards', el('p', 'Loading…'));
+  try {
+    const response = await fetch('/api/leaderboards');
+    if (!response.ok) throw new Error(response.status);
+    const { boards } = await response.json();
+    const sections = boards.map(board => {
+      const list = el('ol');
+      for (const entry of board.entries) {
+        const item = el('li', null, entry.uuid === data?.me ? 'me' : '');
+        item.append(el('span', entry.name), el('b', statValue(board.key, entry.value)));
+        list.append(item);
+      }
+      const section = el('section');
+      section.append(el('h3', BOARD_NAMES[board.key] || statName(board.key)), list);
+      return section;
+    });
+    openDialog('Leaderboards', ...(sections.length ? sections : [el('p', 'Nothing to rank yet.')]));
+  } catch {
+    openDialog('Leaderboards', el('p', 'Could not load the leaderboards. Try again.'));
+  }
+}
+
+async function showPrivacy() {
+  openDialog('Privacy', el('p', 'Loading…'));
+  const response = await fetch('/api/settings').catch(() => null);
+  if (!response?.ok) return openDialog('Privacy', el('p', 'Could not load your settings. Try again.'));
+  const chosen = await response.json();
+  const name = data.players.find(p => p.uuid === data.me)?.name;
+  const box = (label, help, checked) => {
+    const input = el('input');
+    input.type = 'checkbox';
+    input.checked = checked;
+    const text = el('span');
+    text.append(el('strong', label), el('small', help));
+    const wrap = el('label', null, 'choice');
+    wrap.append(input, text);
+    return [wrap, input];
+  };
+  const [ranked, rankedInput] = box('Show me on leaderboards', 'Your name and stat totals, to other players.',
+    !chosen.hideFromLeaderboards);
+  const [map, mapInput] = box('Share my explored map',
+    'Adds every area you have been near to the shared map, including anything built there.', chosen.shareMap);
+  const [profile, profileInput] = box('Public profile',
+    'Anyone with the address sees your name and stats. No position or inventory.', chosen.publicProfile);
+  const link = el('p');
+  const showLink = isPublic => {
+    link.replaceChildren();
+    if (!isPublic || !name) return;
+    const a = el('a', location.origin + '/player/' + name);
+    a.href = '/player/' + encodeURIComponent(name);
+    link.append(a);
+  };
+  showLink(chosen.publicProfile);
+  const status = el('p', '', 'saved');
+  status.setAttribute('role', 'status');
+  const save = button('Save', async () => {
+    const result = await post('/api/settings', {
+      hideFromLeaderboards: !rankedInput.checked, shareMap: mapInput.checked, publicProfile: profileInput.checked,
+    }).catch(() => null);
+    status.textContent = result?.ok ? 'Saved' : 'Could not save. Try again.';
+    if (result?.ok) showLink(profileInput.checked);
+  }, 'primary');
+  openDialog('Privacy', ranked, map, profile, link, save, status);
+}
+$('boards').onclick = showBoards;
+$('privacy').onclick = showPrivacy;
+
+async function showProfile() {
+  const home = () => location.assign('/');
+  try {
+    const response = await fetch('/api/profile/' + profileName);
+    if (response.status === 404) {
+      $('status').textContent = 'No profile';
+      return card('No profile here', el('p', 'This player has no public profile.'), button('Open the dashboard', home, 'primary'));
+    }
+    if (!response.ok) throw new Error(response.status);
+    const p = await response.json();
+    $('status').textContent = 'Player profile';
+    const groups = statGroups(p.stats).map(([group, keys]) => statGroup(group, keys));
+    card(p.name, ...groups, button('Open the dashboard', home, 'primary'));
+    for (const value of $('gate').querySelectorAll('dd[data-stat]')) {
+      value.textContent = statValue(value.dataset.stat, p.stats[value.dataset.stat]);
+    }
+  } catch {
+    $('status').textContent = 'Dashboard unreachable';
+    card('Profile', el('p', 'Could not load this profile. Try again.'), button('Retry', showProfile, 'primary'));
+  }
+}
+
+if (profileName) showProfile();
+else refresh();

@@ -4,6 +4,15 @@ A web dashboard for a Paper 26.3 server: player inventories, ender chests, stats
 The dashboard runs on its own, and the plugin sends it data. Ops see every player and all sampled terrain;
 others see themselves and the terrain sampled while they were near.
 
+## What players get
+- **Their own page:** inventory, ender chest, stats and the terrain they have explored.
+- **Leaderboards:** playtime, blocks, kills, distance and more. Players are listed until they opt out.
+- **Shared map:** terrain explored by everyone who chose to share theirs. It can reveal where people build.
+- **Public profiles:** opt-in pages at `/player/<name>` with name and stats, open to anyone.
+- **Password reset:** run `/claim-dashboard` again and open the link.
+
+Players choose what others see under **Privacy**. Choices are saved in `preferences.json`.
+
 ## Build
 Needs Java 25.
 
@@ -30,6 +39,7 @@ Or with Docker, after building the jar:
 | `BINNACLE_BIND` | `0.0.0.0` | `127.0.0.1` to accept only this machine |
 | `BINNACLE_DATA` | `data/players.json` | last known player state |
 | `BINNACLE_SECURE_COOKIE` | `false` | set `true` when served over HTTPS |
+| `BINNACLE_TRUST_PROXY` | `false` | set `true` behind a reverse proxy that sets `X-Forwarded-For` |
 
 **On the internet, put it behind HTTPS** (a reverse proxy or your host's TLS). Over plain HTTP,
 the secret and passwords can be read in transit.
@@ -56,4 +66,8 @@ jars.
 Accounts, claims and the map are stored next to `BINNACLE_DATA`; back up that folder.
 In offline mode anyone can join under any name, so claims (and op access) cannot be trusted.
 
-Permissions: `binnacle.use` (everyone), `binnacle.viewall` (ops).
+Permissions: `binnacle.use` (everyone), `binnacle.viewall` (ops). A player who is offline sees everyone only
+if they are a server operator; `binnacle.viewall` granted by a permissions plugin applies while they are online.
+
+On a busy server, `update-ticks` (default 20, once a second) sets how often players are read on the main thread.
+A config from an earlier version may still say 2; raise it. `join-notice` tells players what is shown.
