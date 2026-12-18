@@ -4,6 +4,12 @@ A web dashboard for a Paper 26.3 server: player inventories, ender chests, stats
 The dashboard runs on its own, and the plugin sends it data. Ops see every player and all sampled terrain;
 others see themselves and the terrain sampled while they were near.
 
+![The dashboard: a terrain map with player positions, the player list and one player's inventory](docs/screenshots/dashboard.png)
+
+![Leaderboards over the map](docs/screenshots/leaderboards.png)
+
+*Made-up players and terrain. Items have drawn icons unless you [add the game's own](#real-item-icons-optional).*
+
 ## What players get
 - **Their own page:** inventory, ender chest, stats and the terrain they have explored.
 - **Leaderboards:** playtime, blocks, kills, distance and more. Players are listed until they opt out.
