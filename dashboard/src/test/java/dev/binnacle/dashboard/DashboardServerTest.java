@@ -31,7 +31,7 @@ class DashboardServerTest {
     @BeforeEach void start() throws Exception {
         server = new DashboardServer(new InetSocketAddress("127.0.0.1", 0), SECRET,
                 new PlayerStore(dir.resolve("p.json")), new Auth(), new Accounts(dir.resolve("a.json")),
-                new MapStore(dir.resolve("map")), false, dir.resolve("icons"));
+                new MapStore(dir.resolve("map")), false, dir.resolve("icons"), true);
         server.start();
     }
 
@@ -100,6 +100,25 @@ class DashboardServerTest {
         assertTrue(players(cookie).contains("name-aaa"));
         ingest("/api/ingest/update", new Update(true, List.of(player("aaa", false), player("bbb", false))));
         assertFalse(players(cookie).contains("name-aaa"));
+    }
+
+    @Test void attemptLimitIsPerClientBehindAProxy() throws Exception {
+        var login = Map.of("username", "someone", "password", "nope-nope");
+        for (int i = 0; i < Auth.MAX_ATTEMPTS; i++) post("/api/login", login, "X-Forwarded-For", "203.0.113.1");
+        assertEquals(429, post("/api/login", login, "X-Forwarded-For", "203.0.113.1").statusCode());
+        // Only the last entry is the proxy's own; anything before it came from the client.
+        assertEquals(429, post("/api/login", login, "X-Forwarded-For", "198.51.100.7, 203.0.113.1").statusCode());
+        assertEquals(403, post("/api/login", login, "X-Forwarded-For", "203.0.113.2").statusCode());
+    }
+
+    @Test void offlineOpLosesAccessWhenDeopped() throws Exception {
+        String cookie = register("boss");
+        ingest("/api/ingest/update", new Update(true, List.of(player("aaa", false), player("bbb", true)), List.of("bbb")));
+        claim(cookie, "bbb");
+        ingest("/api/ingest/update", new Update(true, List.of(player("aaa", false)), List.of("bbb")));
+        assertTrue(players(cookie).contains("name-aaa"), "an offline op keeps access");
+        ingest("/api/ingest/update", new Update(true, List.of(player("aaa", false)), List.of()));
+        assertFalse(players(cookie).contains("name-aaa"), "a de-opped offline player does not");
     }
 
     @Test void claimLinkShowsTheNameAndWorksOnce() throws Exception {

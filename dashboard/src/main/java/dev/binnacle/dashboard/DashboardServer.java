@@ -43,6 +43,7 @@ public final class DashboardServer {
     private final PlayerStore store;
     private final Auth auth;
     private final boolean secureCookie;
+    private final boolean trustProxy;
     private final Gson gson = new Gson();
     private final Path icons;
     private final Accounts accounts;
@@ -50,7 +51,8 @@ public final class DashboardServer {
 
     /** icons is a folder of item PNGs made by IconExtractor, or null. */
     public DashboardServer(InetSocketAddress address, String secret, PlayerStore store, Auth auth,
-            Accounts accounts, MapStore maps, boolean secureCookie, Path icons) throws IOException {
+            Accounts accounts, MapStore maps, boolean secureCookie, Path icons,
+            boolean trustProxy) throws IOException {
         this.authorization = ("Bearer " + secret).getBytes(StandardCharsets.UTF_8);
         this.store = store;
         this.auth = auth;
@@ -58,6 +60,7 @@ public final class DashboardServer {
         this.maps = maps;
         this.secureCookie = secureCookie;
         this.icons = icons;
+        this.trustProxy = trustProxy;
         server = HttpServer.create(address, 0);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.createContext("/", this::handle);
@@ -157,7 +160,7 @@ public final class DashboardServer {
         }
         long now = System.currentTimeMillis();
         boolean credentials = path.equals("/api/login") || path.equals("/api/register");
-        if (credentials && !auth.attempt(x.getRemoteAddress().getAddress().getHostAddress(), now)) {
+        if (credentials && !auth.attempt(client(x), now)) {
             fail(x, 429, "Too many attempts. Wait a few minutes.");
             return;
         }
@@ -200,6 +203,16 @@ public final class DashboardServer {
         }
     }
 
+    // Behind a reverse proxy every connection comes from the proxy, which appends the real address.
+    private String client(HttpExchange x) {
+        var forwarded = x.getRequestHeaders().get("X-Forwarded-For");
+        if (trustProxy && forwarded != null) {
+            String last = forwarded.getLast();
+            return last.substring(last.lastIndexOf(',') + 1).strip();
+        }
+        return x.getRemoteAddress().getAddress().getHostAddress();
+    }
+
     private String user(HttpExchange x, long now) {
         String user = auth.user(session(x), now);
         return user != null && accounts.exists(user) ? user : null;
@@ -223,10 +236,6 @@ public final class DashboardServer {
         send(x, status, "text/plain", message.getBytes(StandardCharsets.UTF_8));
     }
 
-    private boolean admin(String uuid, long now) {
-        PlayerState self = uuid == null ? null : store.get(uuid, now);
-        return self != null && self.admin();
-    }
 
     private void map(HttpExchange x, String path) throws IOException {
         long now = System.currentTimeMillis();
@@ -238,7 +247,7 @@ public final class DashboardServer {
         var parts = TILE.matcher(path);
         String me = accounts.uuidOf(user);
         byte[] png = me == null || !parts.matches() ? null : maps.render(parts.group(1),
-                Integer.parseInt(parts.group(2)), Integer.parseInt(parts.group(3)), admin(me, now) ? null : me);
+                Integer.parseInt(parts.group(2)), Integer.parseInt(parts.group(3)), store.admin(me, now) ? null : me);
         if (png == null) x.sendResponseHeaders(404, -1);
         else send(x, 200, "image/png", png);
     }
@@ -264,7 +273,7 @@ public final class DashboardServer {
         String me = accounts.uuidOf(user);
         long version = store.version(); // read before the players, so no update is skipped
         // Checked on every request, so removing op takes effect at once.
-        boolean admin = admin(me, now);
+        boolean admin = me != null && store.admin(me, now);
         PlayerState self = me == null ? null : store.get(me, now);
         List<PlayerState> visible = admin ? store.all(now) : self == null ? List.of() : List.of(self);
         json(x, new View(user, me, admin, store.stale(now), version, visible));

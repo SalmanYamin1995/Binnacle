@@ -28,7 +28,7 @@ class PublisherTest {
         var auth = new Auth();
         var server = new DashboardServer(new InetSocketAddress("127.0.0.1", 0), SECRET,
                 new PlayerStore(dir.resolve("p.json")), auth, new dev.binnacle.dashboard.Accounts(dir.resolve("a.json")),
-                new dev.binnacle.dashboard.MapStore(dir.resolve("map")), false, null);
+                new dev.binnacle.dashboard.MapStore(dir.resolve("map")), false, null, false);
         server.start();
         try {
             String url = "http://127.0.0.1:" + server.port() + "/";

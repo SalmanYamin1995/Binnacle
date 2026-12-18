@@ -19,7 +19,8 @@ public final class Main {
         var maps = new MapStore(data.resolveSibling("map"));
         var server = new DashboardServer(
                 new InetSocketAddress(env("BINNACLE_BIND", "0.0.0.0"), Integer.parseInt(env("PORT", "8080"))),
-                secret, store, new Auth(), accounts, maps, Boolean.parseBoolean(env("BINNACLE_SECURE_COOKIE", "false")), icons);
+                secret, store, new Auth(), accounts, maps, Boolean.parseBoolean(env("BINNACLE_SECURE_COOKIE", "false")), icons,
+                Boolean.parseBoolean(env("BINNACLE_TRUST_PROXY", "false")));
         Executors.newSingleThreadScheduledExecutor().scheduleWithFixedDelay(() -> {
             try {
                 store.save();

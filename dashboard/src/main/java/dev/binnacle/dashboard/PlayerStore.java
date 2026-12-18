@@ -12,6 +12,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Last known state of every player, saved to a JSON file. */
@@ -25,6 +26,8 @@ public final class PlayerStore {
     private long lastUpdate;
     private boolean dirty;
     private long version;
+    // Not saved: after a restart, offline ops have no access until the game server reports again.
+    private Set<String> operators = Set.of();
 
     public PlayerStore(Path file) {
         this.file = file;
@@ -39,6 +42,7 @@ public final class PlayerStore {
         for (PlayerState p : update.players()) {
             players.put(p.uuid(), p.online() ? seen(p, now) : p);
         }
+        if (update.operators() != null) operators = Set.copyOf(update.operators());
         lastUpdate = now;
         dirty = true;
         version++;
@@ -65,6 +69,12 @@ public final class PlayerStore {
     public synchronized PlayerState get(String uuid, long now) {
         PlayerState p = players.get(uuid);
         return p == null || !p.online() || !stale(now) ? p : p.offline(p.lastSeen());
+    }
+
+    /** An online player's own permission decides; an offline one has to still be an operator. */
+    public synchronized boolean admin(String uuid, long now) {
+        PlayerState p = get(uuid, now);
+        return p != null && (p.online() ? p.admin() : operators.contains(uuid));
     }
 
     public synchronized List<PlayerState> all(long now) {

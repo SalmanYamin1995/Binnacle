@@ -68,7 +68,8 @@ public final class BinnaclePlugin extends JavaPlugin implements Listener {
     private void publishAll() {
         if (!inFlight.isDone()) return; // a slow dashboard must not pile up requests
         List<PlayerState> players = getServer().getOnlinePlayers().stream().map(p -> collector.collect(p)).toList();
-        inFlight = publisher.update(new Update(true, players));
+        List<String> operators = getServer().getOperators().stream().map(o -> o.getUniqueId().toString()).toList();
+        inFlight = publisher.update(new Update(true, players, operators));
     }
 
     private void publishMap() {
