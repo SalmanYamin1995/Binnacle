@@ -71,3 +71,6 @@ if they are a server operator; `binnacle.viewall` granted by a permissions plugi
 
 On a busy server, `update-ticks` (default 20, once a second) sets how often players are read on the main thread.
 A config from an earlier version may still say 2; raise it. `join-notice` tells players what is shown.
+
+## License
+[MIT](LICENSE)
