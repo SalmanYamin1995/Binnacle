@@ -13,21 +13,20 @@ others see themselves and the terrain sampled while they were near.
 
 Players choose what others see under **Privacy**. Choices are saved in `preferences.json`.
 
-## Build
-Needs Java 25.
+## Download
+Get both jars from the [latest release](https://github.com/SalmanYamin1995/Binnacle/releases/latest).
+You need a Paper 26.3 server, and Java 25 wherever the dashboard runs.
 
-    ./gradlew build
-
-- `dashboard/build/libs/binnacle-dashboard.jar`
-- `plugin/build/libs/Binnacle.jar`
+- `binnacle-dashboard.jar`: the dashboard
+- `Binnacle.jar`: the server plugin
 
 ## Run the dashboard
 Anywhere with Java 25. PowerShell:
 
     $env:BINNACLE_SECRET = "<random string, 16+ characters>"
-    java -jar dashboard/build/libs/binnacle-dashboard.jar
+    java -jar binnacle-dashboard.jar
 
-Or with Docker, after building the jar:
+Or with Docker, after [building from source](#build-from-source):
 
     docker build -t binnacle dashboard
     docker run -p 8080:8080 -e BINNACLE_SECRET=<secret> -v binnacle-data:/data binnacle
@@ -47,7 +46,7 @@ the secret and passwords can be read in transit.
 ## Real item icons (optional)
 Build them from your own Minecraft client. The textures belong to Mojang, so they are not included here.
 
-    java -cp dashboard/build/libs/binnacle-dashboard.jar dev.binnacle.dashboard.IconExtractor <path to client 26.3.jar> data/icons
+    java -cp binnacle-dashboard.jar dev.binnacle.dashboard.IconExtractor <path to client 26.3.jar> data/icons
 
 The dashboard reads `BINNACLE_ICONS` (default: an `icons` folder next to the data file). Items without an
 icon get a drawn one.
@@ -71,6 +70,14 @@ if they are a server operator; `binnacle.viewall` granted by a permissions plugi
 
 On a busy server, `update-ticks` (default 20, once a second) sets how often players are read on the main thread.
 A config from an earlier version may still say 2; raise it. `join-notice` tells players what is shown.
+
+## Build from source
+Needs Java 25.
+
+    ./gradlew build
+
+- `dashboard/build/libs/binnacle-dashboard.jar`
+- `plugin/build/libs/Binnacle.jar`
 
 ## License
 [MIT](LICENSE)
