@@ -1,7 +1,7 @@
 subprojects {
     apply(plugin = "java")
     group = "dev.binnacle"
-    version = "0.1.0"
+    version = "0.1.1"
     repositories {
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/")
