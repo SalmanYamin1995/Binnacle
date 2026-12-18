@@ -1,0 +1,100 @@
+# Where this server sends data. Use https:// if the dashboard is on another machine.
+dashboard-url: "http://127.0.0.1:8080"
+# The address players open. Leave empty to use dashboard-url.
+public-url: ""
+# Must match BINNACLE_SECRET on the dashboard. At least 16 characters.
+secret: ""
+# How often player data is sent, in game ticks (20 to a second).
+update-ticks: 2
+
+# Player stats shown on the dashboard. They come from the game's own counters, so they include
+# play from before Binnacle was installed. Set one to false to stop sending it. Restart to apply.
+# A stat left out of this file is tracked.
+stats:
+  # General
+  play-time: true
+  first-joined: true
+  time-since-death: true
+  time-since-rest: true
+  jumps: true
+
+  # Combat
+  deaths: true
+  player-kills: true
+  mob-kills: true
+  damage-dealt: true
+  damage-taken: true
+  damage-blocked: true
+  damage-absorbed: true
+  damage-resisted: true
+  targets-hit: true
+  raids-triggered: true
+  raids-won: true
+
+  # Travel
+  walk-distance: true
+  sprint-distance: true
+  crouch-distance: true
+  swim-distance: true
+  walk-on-water-distance: true
+  walk-under-water-distance: true
+  climb-distance: true
+  fall-distance: true
+  fly-distance: true
+  elytra-distance: true
+  boat-distance: true
+  minecart-distance: true
+  horse-distance: true
+  pig-distance: true
+  strider-distance: true
+  happy-ghast-distance: true
+  nautilus-distance: true
+
+  # Blocks and items (the first seven are totals, refreshed once a minute)
+  blocks-mined: true
+  blocks-placed: true
+  items-used: true
+  items-crafted: true
+  items-broken: true
+  items-picked-up: true
+  items-dropped: true
+  items-enchanted: true
+  fish-caught: true
+  animals-bred: true
+  cake-slices-eaten: true
+  flowers-potted: true
+  cauldrons-filled: true
+  cauldrons-used: true
+  armor-cleaned: true
+  banners-cleaned: true
+  shulker-boxes-cleaned: true
+
+  # Interactions
+  villagers-talked-to: true
+  villager-trades: true
+  chests-opened: true
+  trapped-chests-triggered: true
+  ender-chests-opened: true
+  shulker-boxes-opened: true
+  barrels-opened: true
+  crafting-table-uses: true
+  furnace-uses: true
+  blast-furnace-uses: true
+  smoker-uses: true
+  campfire-uses: true
+  anvil-uses: true
+  grindstone-uses: true
+  smithing-table-uses: true
+  stonecutter-uses: true
+  loom-uses: true
+  cartography-table-uses: true
+  brewing-stand-uses: true
+  beacon-uses: true
+  lectern-uses: true
+  bells-rung: true
+  note-blocks-played: true
+  note-blocks-tuned: true
+  music-discs-played: true
+  dispensers-inspected: true
+  droppers-inspected: true
+  hoppers-inspected: true

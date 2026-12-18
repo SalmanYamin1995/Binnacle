@@ -1,0 +1,18 @@
+name: Binnacle
+version: '0.1.0'
+main: dev.binnacle.plugin.BinnaclePlugin
+api-version: '26.3'
+description: Sends player state to the Binnacle web dashboard.
+commands:
+  dashboard:
+    description: Get the address of the web dashboard.
+    permission: binnacle.use
+  claim-dashboard:
+    description: Link your web dashboard account to this Minecraft account.
+    permission: binnacle.use
+permissions:
+  binnacle.use:
+    default: true
+  binnacle.viewall:
+    description: See every player on the dashboard.
+    default: op

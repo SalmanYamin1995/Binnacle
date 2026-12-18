@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binnacle</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="map" aria-label="Terrain map with player positions. Drag to pan, scroll to zoom."></canvas>
+
+<header class="brand">
+  <svg class="rose" viewBox="0 0 48 48" aria-hidden="true">
+    <circle cx="24" cy="24" r="21"/>
+    <path class="fill" d="M33 15 27 27 15 33 21 21Z"/>
+  </svg>
+  <div><h1>Binnacle</h1><p id="status" role="status">Connecting…</p></div>
+</header>
+
+<div id="app" hidden>
+  <div id="account" class="glass"><span id="username"></span><button id="signout">Sign out</button></div>
+  <nav id="list" class="glass" aria-label="Players"></nav>
+  <aside id="detail" class="glass" aria-label="Selected player"></aside>
+  <div id="tools" class="glass">
+    <select id="world" aria-label="World"></select>
+    <button id="out" aria-label="Zoom out">−</button>
+    <button id="in" aria-label="Zoom in">+</button>
+    <button id="recentre">Recentre</button>
+    <output id="coords"></output>
+  </div>
+</div>
+
+<div id="gate" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>
