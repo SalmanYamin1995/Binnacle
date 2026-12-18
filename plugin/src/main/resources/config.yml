@@ -1,3 +1,6 @@
+# Shown to players when they join, so they know what the dashboard collects. Leave empty to hide it.
+join-notice: "This server has a web dashboard. It shows your stats on leaderboards, and ops can also see your position, inventory and ender chest. /claim-dashboard sets your privacy choices."
+
 # Where this server sends data. Use https:// if the dashboard is on another machine.
 dashboard-url: "http://127.0.0.1:8080"
 # The address players open. Leave empty to use dashboard-url.

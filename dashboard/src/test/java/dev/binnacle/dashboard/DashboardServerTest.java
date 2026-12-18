@@ -132,6 +132,38 @@ class DashboardServerTest {
         assertTrue(new String(new java.util.zip.GZIPInputStream(response.body()).readAllBytes()).contains("name-aaa"));
     }
 
+    String link(String uuid) throws Exception {
+        String token = Tokens.random();
+        assertEquals(204, ingest("/api/ingest/claim", new ClaimLink(Tokens.hash(token), uuid, "name-" + uuid)));
+        return token;
+    }
+
+    int signIn(String name, String password) throws Exception {
+        return post("/api/login", Map.of("username", name, "password", password)).statusCode();
+    }
+
+    @Test void aClaimLinkCanResetThePasswordOfTheLinkedAccount() throws Exception {
+        twoPlayers();
+        String old = register("forgetful");
+        claim(old, "aaa");
+        String token = link("aaa");
+        assertTrue(post("/api/claim/info", Map.of("token", token)).body().contains("forgetful"));
+        // A rejected password must not use up the link.
+        assertEquals(400, post("/api/claim/reset", Map.of("token", token, "password", "short")).statusCode());
+        var reset = post("/api/claim/reset", Map.of("token", token, "password", "brand-new-pass"));
+        assertEquals(204, reset.statusCode());
+        assertTrue(reset.headers().firstValue("Set-Cookie").isPresent());
+        assertEquals(403, signIn("forgetful", "password123"));
+        assertEquals(204, signIn("forgetful", "brand-new-pass"));
+        assertEquals(401, send(HttpRequest.newBuilder().header("Cookie", old), "/api/players").statusCode());
+        assertEquals(410, post("/api/claim/reset", Map.of("token", token, "password", "another-pass")).statusCode());
+    }
+
+    @Test void nothingToResetForAPlayerNoAccountHasClaimed() throws Exception {
+        String token = link("aaa");
+        assertEquals(409, post("/api/claim/reset", Map.of("token", token, "password", "brand-new-pass")).statusCode());
+    }
+
     @Test void claimLinkShowsTheNameAndWorksOnce() throws Exception {
         String token = Tokens.random();
         ingest("/api/ingest/claim", new ClaimLink(Tokens.hash(token), "aaa", "Steve"));

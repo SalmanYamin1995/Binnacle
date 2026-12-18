@@ -34,6 +34,8 @@ public final class DashboardServer {
 
     private record Credentials(String username, String password, String token) {}
 
+    private record ClaimInfo(String name, String account) {}
+
     private record View(String user, String me, boolean admin, boolean stale, long version, List<PlayerState> players) {}
 
     /** How long a viewer's request is held when no update arrives. */
@@ -161,7 +163,8 @@ public final class DashboardServer {
             return;
         }
         long now = System.currentTimeMillis();
-        boolean credentials = path.equals("/api/login") || path.equals("/api/register");
+        boolean credentials = path.equals("/api/login") || path.equals("/api/register")
+                || path.equals("/api/claim/reset");
         if (credentials && !auth.attempt(client(x), now)) {
             fail(x, 429, "Too many attempts. Wait a few minutes.");
             return;
@@ -185,7 +188,25 @@ public final class DashboardServer {
             case "/api/claim/info" -> {
                 ClaimLink link = auth.peek(body.token(), now);
                 if (link == null) fail(x, 410, EXPIRED);
-                else json(x, Map.of("name", link.name()));
+                else json(x, new ClaimInfo(link.name(), accounts.ownerOf(link.uuid())));
+            }
+            // A claim link proves control of the player, so it may reset the account linked to them.
+            case "/api/claim/reset" -> {
+                ClaimLink link = auth.peek(body.token(), now);
+                if (link == null) {
+                    fail(x, 410, EXPIRED);
+                    return;
+                }
+                String owner = accounts.ownerOf(link.uuid());
+                String problem = Accounts.passwordProblem(body.password());
+                if (owner == null) fail(x, 409, "No account is linked to this player yet. Create one instead.");
+                else if (problem != null) fail(x, 400, problem);
+                else if (auth.take(body.token(), now) == null) fail(x, 410, EXPIRED);
+                else {
+                    accounts.setPassword(owner, body.password());
+                    auth.endAll(owner);
+                    signedIn(x, owner, now);
+                }
             }
             case "/api/claim" -> {
                 String user = user(x, now);

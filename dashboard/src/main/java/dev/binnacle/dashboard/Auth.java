@@ -56,6 +56,10 @@ public final class Auth {
         if (session != null) sessions.remove(Tokens.hash(session));
     }
 
+    public synchronized void endAll(String username) {
+        sessions.values().removeIf(s -> s.username().equals(username));
+    }
+
     /** False once a key has used up its attempts for this window. */
     public synchronized boolean attempt(String key, long now) {
         attempts.values().removeIf(a -> now - a.since() > WINDOW_MILLIS);

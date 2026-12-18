@@ -46,18 +46,44 @@ public final class Accounts {
         if (username == null || !username.matches("[A-Za-z0-9_]{3,20}")) {
             return "Usernames are 3 to 20 letters, numbers or underscores.";
         }
-        if (password == null || password.length() < 8 || password.length() > 100) {
-            return "Passwords are 8 to 100 characters.";
-        }
-        byte[] salt = new byte[16];
-        new SecureRandom().nextBytes(salt);
-        String encoded = Base64.getEncoder().encodeToString(salt);
-        var account = new Account(encoded, hash(password, encoded), null);
+        String problem = passwordProblem(password);
+        if (problem != null) return problem;
+        var account = create(password, null);
         synchronized (this) {
             if (saved.accounts.putIfAbsent(key(username), account) != null) return "That username is taken.";
             save();
         }
         return null;
+    }
+
+    /** Returns null if the password is acceptable, otherwise what is wrong. */
+    public static String passwordProblem(String password) {
+        return password == null || password.length() < 8 || password.length() > 100
+                ? "Passwords are 8 to 100 characters." : null;
+    }
+
+    /** The name of the account linked to this player, or null. */
+    public synchronized String ownerOf(String uuid) {
+        return saved.accounts.entrySet().stream()
+                .filter(e -> uuid.equals(e.getValue().uuid()))
+                .map(Map.Entry::getKey).findFirst().orElse(null);
+    }
+
+    /** The password must already have passed passwordProblem. */
+    public void setPassword(String username, String password) {
+        var account = create(password, null);
+        synchronized (this) {
+            saved.accounts.computeIfPresent(key(username),
+                    (name, old) -> new Account(account.salt(), account.hash(), old.uuid()));
+            save();
+        }
+    }
+
+    private static Account create(String password, String uuid) {
+        byte[] salt = new byte[16];
+        new SecureRandom().nextBytes(salt);
+        String encoded = Base64.getEncoder().encodeToString(salt);
+        return new Account(encoded, hash(password, encoded), uuid);
     }
 
     /** Returns the account's name, or null if the name or password is wrong. */
