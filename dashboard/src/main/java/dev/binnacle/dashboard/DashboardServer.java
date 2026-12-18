@@ -9,6 +9,7 @@ import dev.binnacle.protocol.MapChunk;
 import dev.binnacle.protocol.MapUpdate;
 import dev.binnacle.protocol.PlayerState;
 import dev.binnacle.protocol.Update;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
+import java.util.zip.GZIPOutputStream;
 
 /** The web page, its API, and the endpoints the plugin pushes to. */
 public final class DashboardServer {
@@ -229,7 +231,17 @@ public final class DashboardServer {
     }
 
     private void json(HttpExchange x, Object value) throws IOException {
-        send(x, 200, "application/json", gson.toJson(value).getBytes(StandardCharsets.UTF_8));
+        byte[] body = gson.toJson(value).getBytes(StandardCharsets.UTF_8);
+        String accepted = x.getRequestHeaders().getFirst("Accept-Encoding");
+        if (accepted != null && accepted.contains("gzip")) {
+            var packed = new ByteArrayOutputStream();
+            try (var gzip = new GZIPOutputStream(packed)) {
+                gzip.write(body);
+            }
+            x.getResponseHeaders().set("Content-Encoding", "gzip");
+            body = packed.toByteArray();
+        }
+        send(x, 200, "application/json", body);
     }
 
     private void fail(HttpExchange x, int status, String message) throws IOException {

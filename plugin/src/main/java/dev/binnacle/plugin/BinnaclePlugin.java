@@ -60,7 +60,7 @@ public final class BinnaclePlugin extends JavaPlugin implements Listener {
         publicUrl = publicUrl.replaceAll("/+$", "");
 
         getServer().getPluginManager().registerEvents(this, this);
-        long ticks = Math.max(1, getConfig().getInt("update-ticks", 2));
+        long ticks = Math.max(1, getConfig().getInt("update-ticks", 20));
         getServer().getScheduler().runTaskTimer(this, this::publishAll, 20L, ticks);
         getServer().getScheduler().runTaskTimer(this, this::publishMap, 40L, 10L);
     }

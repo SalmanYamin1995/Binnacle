@@ -121,6 +121,17 @@ class DashboardServerTest {
         assertFalse(players(cookie).contains("name-aaa"), "a de-opped offline player does not");
     }
 
+    @Test void playerDataIsCompressedForClientsThatAcceptIt() throws Exception {
+        twoPlayers();
+        String cookie = register("zipper");
+        claim(cookie, "bbb");
+        var request = HttpRequest.newBuilder().header("Cookie", cookie).header("Accept-Encoding", "gzip, br")
+                .uri(URI.create("http://127.0.0.1:" + server.port() + "/api/players")).build();
+        var response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        assertEquals("gzip", response.headers().firstValue("Content-Encoding").orElse(null));
+        assertTrue(new String(new java.util.zip.GZIPInputStream(response.body()).readAllBytes()).contains("name-aaa"));
+    }
+
     @Test void claimLinkShowsTheNameAndWorksOnce() throws Exception {
         String token = Tokens.random();
         ingest("/api/ingest/claim", new ClaimLink(Tokens.hash(token), "aaa", "Steve"));

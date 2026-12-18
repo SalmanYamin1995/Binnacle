@@ -4,8 +4,9 @@ dashboard-url: "http://127.0.0.1:8080"
 public-url: ""
 # Must match BINNACLE_SECRET on the dashboard. At least 16 characters.
 secret: ""
-# How often player data is sent, in game ticks (20 to a second).
-update-ticks: 2
+# How often player data is sent, in game ticks (20 to a second). Every send reads every online
+# player on the server's main thread, so lower values cost more on a busy server.
+update-ticks: 20
 
 # Player stats shown on the dashboard. They come from the game's own counters, so they include
 # play from before Binnacle was installed. Set one to false to stop sending it. Restart to apply.
